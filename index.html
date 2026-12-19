@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Italian Mall · Lucky Draw</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="icon" type="image/png" sizes="256x256" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<script src="xlsx.full.min.js"></script>
+<style>
+  :root {
+    --red: #e30613; --red-d: #b0000c; --red-l: #ff3b3b;
+    --green: #018b33; --green-d: #006b26; --green-l: #2fb35a;
+    --blue: #0a9dde; --amber: #eda20e; --gold: #ffcf4a;
+    --ink: #1d1d1f; --muted: #6b6b70;
+    --bg: #fffaf2; --card: #ffffff; --border: #efe6da;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--ink);
+    background:
+      radial-gradient(circle at 0% 0%, rgba(1,139,51,.10), transparent 40%),
+      radial-gradient(circle at 100% 0%, rgba(227,6,19,.10), transparent 40%),
+      radial-gradient(circle at 50% 100%, rgba(237,162,14,.10), transparent 45%),
+      var(--bg);
+    background-attachment: fixed; overflow-x: hidden;
+  }
+  /* Italian flag band at very top */
+  .flagbar { position: fixed; top: 0; left: 0; right: 0; height: 6px; display: flex; z-index: 5; }
+  .flagbar span { flex: 1; } .flagbar span:nth-child(1) { background: var(--green); } .flagbar span:nth-child(2) { background: #fff; } .flagbar span:nth-child(3) { background: var(--red); }
+  .orb { position: fixed; border-radius: 50%; filter: blur(90px); opacity: .18; z-index: 0; pointer-events: none; animation: float 18s ease-in-out infinite; }
+  .orb.a { width: 420px; height: 420px; background: var(--green); top: -160px; left: -140px; }
+  .orb.b { width: 420px; height: 420px; background: var(--red); bottom: -160px; right: -120px; animation-delay: -6s; }
+  .orb.c { width: 300px; height: 300px; background: var(--amber); top: 45%; left: 50%; animation-delay: -12s; opacity: .12; }
+  @keyframes float { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(40px,-30px) scale(1.1); } }
+
+  .wrap { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 36px 24px 60px; }
+  header { text-align: center; margin-bottom: 34px; }
+  .brand { display: inline-block; background: #fff; border-radius: 22px; padding: 14px 30px; margin-bottom: 14px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.08), 0 0 0 1px var(--border); animation: brandIn .9s cubic-bezier(.17,1.3,.4,1) both; }
+  .brand img { display: block; height: clamp(70px, 11vw, 120px); width: auto; }
+  .brand.small { padding: 8px 18px; border-radius: 16px; margin-bottom: 18px; position: relative; animation: none; box-shadow: 0 0 0 3px rgba(255,207,74,.6), 0 10px 40px rgba(0,0,0,.4); }
+  .brand.small img { height: 56px; }
+  @keyframes brandIn { from { transform: translateY(-20px) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
+  .tricolor { display: flex; margin: 0 auto 14px; width: 180px; height: 6px; border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px var(--border); }
+  .tricolor span { flex: 1; } .tricolor span:nth-child(1) { background: var(--green); } .tricolor span:nth-child(2) { background: #fff; } .tricolor span:nth-child(3) { background: var(--red); }
+  h1 {
+    font-size: clamp(2.6rem, 6vw, 4.2rem); font-weight: 900; letter-spacing: 3px;
+    background: linear-gradient(90deg, var(--green), var(--green-l) 30%, var(--red-l) 70%, var(--red));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  h1 .spark { color: var(--amber); -webkit-text-fill-color: var(--amber); }
+  @keyframes shine { to { background-position: 300% 0; } }
+  header p { color: var(--muted); margin-top: 8px; font-size: 1.05rem; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 24px; box-shadow: 0 10px 30px rgba(60,30,0,.06); position: relative; overflow: hidden; }
+  .card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, var(--green) 33%, #fff 33% 66%, var(--red) 66%); }
+  .card h2 { font-size: 1.1rem; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+  .card h2 .num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: .85rem; background: var(--red); color: #fff; }
+  .card:nth-child(2) h2 .num { background: var(--green); }
+
+  .drop { border: 2px dashed rgba(1,139,51,.45); border-radius: 16px; padding: 34px 16px; text-align: center; cursor: pointer; transition: .2s; background: rgba(1,139,51,.04); }
+  .drop:hover, .drop.over { background: rgba(1,139,51,.10); border-color: var(--green); transform: translateY(-2px); }
+  .drop .icon { font-size: 2.6rem; margin-bottom: 6px; }
+  .drop b { color: var(--green); }
+  .drop small { display: block; color: var(--muted); margin-top: 6px; }
+  #fileInput { display: none; }
+
+  .row { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+  label.lbl { color: var(--muted); font-size: .9rem; }
+  select, input[type=text] { background: #fff; color: var(--ink); border: 1px solid #ddd2c2; border-radius: 10px; padding: 8px 12px; font-size: .95rem; outline: none; }
+  select:focus { border-color: var(--green); }
+  .fileinfo { margin-top: 12px; font-size: .9rem; color: var(--muted); min-height: 1.2em; }
+  .fileinfo.ok { color: var(--green); font-weight: 600; }
+  .fileinfo.err { color: var(--red); }
+
+  .names-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .count { font-size: 2rem; font-weight: 800; color: var(--red); }
+  .count small { font-size: .9rem; color: var(--muted); font-weight: 500; }
+  .names { max-height: 250px; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 8px; padding-right: 4px; }
+  .names::-webkit-scrollbar { width: 6px; } .names::-webkit-scrollbar-thumb { background: #ddd; border-radius: 3px; }
+  .chip { background: #f7f2ea; border: 1px solid var(--border); padding: 5px 12px; border-radius: 999px; font-size: .85rem; animation: pop .3s ease both; }
+  .chip:nth-child(4n+1) { border-left: 3px solid var(--green); } .chip:nth-child(4n+2) { border-left: 3px solid var(--red); }
+  .chip:nth-child(4n+3) { border-left: 3px solid var(--blue); } .chip:nth-child(4n) { border-left: 3px solid var(--amber); }
+  .chip.won { opacity: .35; text-decoration: line-through; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .empty { color: var(--muted); font-style: italic; }
+
+  .toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; font-size: .92rem; color: var(--muted); }
+  .toggle input { display: none; }
+  .switch { width: 42px; height: 24px; border-radius: 999px; background: #ddd2c2; position: relative; transition: .2s; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .toggle input:checked + .switch { background: var(--green); }
+  .toggle input:checked + .switch::after { left: 21px; }
+
+  .draw-zone { text-align: center; margin: 40px 0 10px; }
+  .btn-draw {
+    position: relative; font-size: 1.6rem; font-weight: 900; letter-spacing: 3px; text-transform: uppercase;
+    padding: 22px 64px; border: none; border-radius: 999px; cursor: pointer; color: #fff;
+    background: linear-gradient(135deg, var(--red-l), var(--red) 50%, var(--red-d));
+    box-shadow: 0 0 0 6px rgba(227,6,19,.12), 0 12px 36px rgba(227,6,19,.4);
+    transition: transform .15s; animation: pulse 2.2s ease-in-out infinite;
+  }
+  .btn-draw:hover:not(:disabled) { transform: translateY(-3px) scale(1.03); }
+  .btn-draw:active:not(:disabled) { transform: scale(.97); }
+  .btn-draw:disabled { filter: grayscale(1); opacity: .5; cursor: not-allowed; animation: none; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 6px rgba(227,6,19,.12), 0 12px 36px rgba(227,6,19,.4); } 50% { box-shadow: 0 0 0 16px rgba(1,139,51,.10), 0 12px 50px rgba(227,6,19,.55); } }
+  .hint { color: var(--muted); margin-top: 12px; font-size: .9rem; }
+  .btn-sm { background: #fff; color: var(--ink); border: 1px solid #ddd2c2; padding: 7px 14px; border-radius: 10px; cursor: pointer; font-size: .85rem; }
+  .btn-sm:hover { border-color: var(--red); color: var(--red); }
+
+  .history { margin-top: 30px; }
+  .history ol { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .history li { display: flex; align-items: center; gap: 12px; background: #fbf7f0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border); animation: pop .4s ease both; }
+  .history li .medal { font-size: 1.4rem; }
+  .history li .nm { font-weight: 700; flex: 1; }
+  .history li .tm { color: var(--muted); font-size: .8rem; }
+
+  /* ===== Draw overlay ===== */
+  .overlay { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; flex-direction: column;
+    background: radial-gradient(circle at center, #b0000c 0%, #6a0007 55%, #2a0003 100%); }
+  .overlay.show { display: flex; animation: fadeIn .35s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .rays { position: absolute; width: 200vmax; height: 200vmax; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    background: repeating-conic-gradient(from 0deg, rgba(255,207,74,.08) 0deg 8deg, transparent 8deg 20deg); animation: spin 30s linear infinite; pointer-events: none; }
+  .overlay.revealed .rays { animation-duration: 8s; background: repeating-conic-gradient(from 0deg, rgba(255,207,74,.18) 0deg 8deg, transparent 8deg 20deg); }
+  @keyframes spin { to { transform: translate(-50%,-50%) rotate(360deg); } }
+  .stage-title { position: relative; font-size: 1.1rem; letter-spacing: 8px; text-transform: uppercase; color: var(--gold); margin-bottom: 26px; }
+  .reel { position: relative; width: min(760px, 90vw); height: 300px; overflow: hidden; border-radius: 24px; background: #fff;
+    border: 6px solid transparent; background-clip: padding-box;
+    box-shadow: 0 0 0 3px var(--gold), 0 0 60px rgba(255,207,74,.35), inset 0 0 30px rgba(0,0,0,.08); }
+  .reel::before, .reel::after { content: ""; position: absolute; left: 0; right: 0; height: 100px; z-index: 2; pointer-events: none; }
+  .reel::before { top: 0; background: linear-gradient(180deg, #fff, rgba(255,255,255,0)); }
+  .reel::after { bottom: 0; background: linear-gradient(0deg, #fff, rgba(255,255,255,0)); }
+  .reel .window { position: absolute; left: 12px; right: 12px; top: 50%; height: 100px; transform: translateY(-50%); z-index: 1;
+    border-top: 3px solid var(--green); border-bottom: 3px solid var(--red); background: rgba(255,207,74,.18); border-radius: 12px; }
+  .strip { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+  .strip div { height: 100px; display: flex; align-items: center; justify-content: center; padding: 0 20px;
+    font-size: clamp(1.6rem, 4.5vw, 2.8rem); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .reel.blur .strip { filter: blur(1.5px); }
+
+  .winner-card { position: relative; text-align: center; display: none; }
+  .overlay.revealed .reel, .overlay.revealed .stage-title, .overlay.revealed .stage-brand { display: none; }
+  .overlay.revealed .winner-card { display: block; animation: zoomIn .8s cubic-bezier(.17,1.4,.4,1) both; }
+  @keyframes zoomIn { from { transform: scale(.2) rotate(-8deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+  .trophy { font-size: 6rem; animation: bob 2s ease-in-out infinite; filter: drop-shadow(0 0 30px rgba(255,207,74,.8)); }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+  .congrats { font-size: 1.2rem; letter-spacing: 10px; text-transform: uppercase; color: var(--gold); margin: 10px 0 6px; }
+  .winner-name { font-size: clamp(2.6rem, 8vw, 5.5rem); font-weight: 900; line-height: 1.1; padding: 0 20px; max-width: 92vw; word-break: break-word;
+    background: linear-gradient(90deg, #fff, var(--gold), #fff3c4, var(--gold), #fff); background-size: 200% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 3s linear infinite;
+    filter: drop-shadow(0 4px 20px rgba(0,0,0,.35)); }
+  .winner-extra { color: rgba(255,255,255,.8); margin-top: 10px; font-size: 1rem; }
+  .overlay-actions { margin-top: 34px; display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn-o { padding: 14px 30px; font-size: 1rem; font-weight: 700; border-radius: 999px; cursor: pointer; border: 2px solid rgba(255,255,255,.6); background: transparent; color: #fff; }
+  .btn-o.primary { background: var(--green); border-color: var(--green); color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  .btn-o:hover { transform: translateY(-2px); }
+  /* ---- Collapsed layout once a sheet is loaded ---- */
+  .summary { display: none; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .summary .ok-dot { width: 30px; height: 30px; border-radius: 50%; background: var(--green); color: #fff; display: grid; place-items: center; font-size: .9rem; flex: none; }
+  .summary .sum-text { flex: 1; min-width: 180px; color: var(--muted); }
+  .summary .sum-text b { color: var(--ink); margin-right: 8px; }
+  body.loaded .wrap { display: flex; flex-direction: column; }
+  body.loaded .grid { display: contents; }
+  body.loaded header { order: 0; margin-bottom: 18px; }
+  body.loaded .upload-card { order: 1; padding: 14px 20px; }
+  body.loaded .draw-zone { order: 2; margin: 34px 0 34px; }
+  body.loaded .grid > .card:nth-child(2) { order: 3; }
+  body.loaded .history { order: 4; }
+  body.loaded footer { order: 5; }
+  body.loaded .summary { display: flex; }
+  body.loaded .upload-body { display: none; }
+  body.loaded .upload-card .settings { display: none; }
+  body.loaded .upload-card.open .settings { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); animation: pop .25s ease both; }
+  body.loaded .upload-card.open #settingsBtn { border-color: var(--green); color: var(--green); }
+  body.loaded .brand img { height: clamp(60px, 8vw, 90px); }
+  body.loaded .names { max-height: 180px; }
+  .loaded-anim { animation: pop .4s ease both; }
+  #confetti { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+  footer { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 40px; line-height: 1.6; }
+  footer b { color: var(--red); }
+</style>
+</head>
+<body>
+<div class="flagbar"><span></span><span></span><span></span></div><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div>
+
+<div class="wrap">
+  <header>
+    <div class="brand"><img src="logo.png" alt="Italian Mall — Ensuring Quality With Economy"></div>
+    <div class="tricolor"><span></span><span></span><span></span></div>
+    <h1><span class="spark">✦</span> LUCKY DRAW <span class="spark">✦</span></h1>
+    <p>Italian Mall's lucky draw. Upload the list, press the button, and let fate decide.</p>
+  </header>
+
+  <div class="grid">
+    <section class="card upload-card" id="uploadCard">
+      <div class="summary">
+        <span class="ok-dot">✔</span>
+        <span class="sum-text"><b id="sumFile"></b><span id="sumCount"></span></span>
+        <button class="btn-sm" id="changeBtn">📂 Change file</button>
+        <button class="btn-sm" id="settingsBtn">⚙ Settings</button>
+      </div>
+      <div class="upload-body">
+      <h2><span class="num">1</span> Upload your Excel sheet</h2>
+      <div class="drop" id="drop">
+        <div class="icon">📊</div>
+        <div><b>Click to choose</b> or drag &amp; drop a file here</div>
+        <small>.xlsx, .xls or .csv</small>
+      </div>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.ods">
+      <div class="fileinfo" id="fileInfo"></div>
+      </div>
+
+      <div class="settings">
+      <div class="row" id="sheetRow" style="display:none">
+        <label class="lbl" for="sheetSel">Sheet</label>
+        <select id="sheetSel"></select>
+        <label class="lbl" for="colSel">Name column</label>
+        <select id="colSel"></select>
+      </div>
+      <div class="row" id="hdrRow" style="display:none">
+        <label class="toggle"><input type="checkbox" id="hasHeader"><span class="switch"></span> First row is a heading (skip it)</label>
+      </div>
+
+      <div class="row" id="dupeRow" style="display:none;flex-direction:column;align-items:flex-start;gap:6px">
+        <span class="fileinfo err" id="dupeInfo" style="margin:0"></span>
+        <label class="toggle"><input type="checkbox" id="mergeDupes" checked><span class="switch"></span> Count each person once (recommended for a fair draw)</label>
+      </div>
+      <div class="row" style="margin-top:18px">
+        <label class="toggle"><input type="checkbox" id="removeWinners" checked><span class="switch"></span> Remove winners from future draws</label>
+      </div>
+      <div class="row">
+        <label class="toggle"><input type="checkbox" id="soundOn" checked><span class="switch"></span> Sound effects</label>
+      </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="names-head">
+        <h2 style="margin:0"><span class="num">2</span> Participants</h2>
+        <div class="count"><span id="count">0</span> <small>in the draw</small></div>
+      </div>
+      <div class="row" id="searchRow" style="display:none;margin:0 0 10px">
+        <input type="text" id="nameSearch" placeholder="🔍 Search a name…" style="flex:1">
+      </div>
+      <div class="names" id="names"><span class="empty">No names yet. Upload a sheet to begin.</span></div>
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn-sm" id="resetBtn" title="Clear the winners list and put everyone back into the draw">↺ Reset winners</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="draw-zone">
+    <button class="btn-draw" id="drawBtn" disabled>🎲 Draw Winner</button>
+    <div class="hint" id="hint">Upload a list of names to enable the draw.</div>
+  </div>
+
+  <section class="card history" id="historyCard" style="display:none">
+    <h2>🏆 Winners</h2>
+    <ol id="history"></ol>
+  </section>
+
+  <footer><b>Italian Mall</b> · Ensuring Quality With Economy<br>Winners are chosen with your browser's cryptographic random generator (crypto.getRandomValues). The list is shuffled and the winner chosen before the animation starts, so every name has an exactly equal chance and nothing on screen affects the result.</footer>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="rays"></div>
+  <div class="brand small stage-brand"><img src="logo.png" alt="Italian Mall"></div>
+  <div class="stage-title">Drawing…</div>
+  <div class="reel" id="reel"><div class="window"></div><div class="strip" id="strip"></div></div>
+  <div class="winner-card">
+    <div class="brand small"><img src="logo.png" alt="Italian Mall"></div>
+    <div class="trophy">🏆</div>
+    <div class="congrats">Congratulations</div>
+    <div class="winner-name" id="winnerName"></div>
+    <div class="winner-extra" id="winnerExtra"></div>
+    <div class="overlay-actions">
+      <button class="btn-o primary" id="againBtn">🎲 Draw Again</button>
+      <button class="btn-o" id="closeBtn">Close</button>
+    </div>
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+
+<script>
+(() => {
+  // ---------- State ----------
+  let workbook = null;
+  let allNames = [];          // every name from the selected column
+  let wonSet = new Set();     // indexes of names that have already won
+  let drawing = false;
+
+  const $ = id => document.getElementById(id);
+  const drop = $('drop'), fileInput = $('fileInput'), fileInfo = $('fileInfo');
+  const sheetRow = $('sheetRow'), sheetSel = $('sheetSel'), colSel = $('colSel');
+  const namesEl = $('names'), countEl = $('count'), drawBtn = $('drawBtn'), hint = $('hint');
+  const overlay = $('overlay'), strip = $('strip'), reel = $('reel');
+
+  // ---------- True random: crypto-secure, unbiased ----------
+  // Returns an integer in [0, n) with exactly uniform probability, using
+  // rejection sampling so there is no modulo bias.
+  function secureRandomInt(n) {
+    if (n <= 0) throw new Error('n must be positive');
+    const maxUint = 0x100000000; // 2^32
+    const limit = maxUint - (maxUint % n);
+    const buf = new Uint32Array(1);
+    let x;
+    do { crypto.getRandomValues(buf); x = buf[0]; } while (x >= limit);
+    return x % n;
+  }
+
+  // Unbiased crypto-random shuffle (Fisher–Yates)
+  function cryptoShuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = secureRandomInt(i + 1);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // ---------- File loading ----------
+  drop.addEventListener('click', () => fileInput.click());
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); drop.classList.remove('over');
+    if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); fileInput.value = ''; });
+
+  function loadFile(file) {
+    if (typeof XLSX === 'undefined') {
+      setInfo('The Excel reader (xlsx.full.min.js) is missing. Keep it in the same folder as this page.', 'err');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        workbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        sheetSel.innerHTML = '';
+        workbook.SheetNames.forEach(n => sheetSel.add(new Option(n, n)));
+        sheetRow.style.display = 'flex';
+        setInfo('✔ Loaded "' + file.name + '"', 'ok');
+        $('sumFile').textContent = file.name;
+        onSheetChange(true);
+        if (allNames.length) {
+          document.body.classList.add('loaded');
+          $('uploadCard').classList.remove('open');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      } catch (err) {
+        setInfo('Could not read that file. Is it a valid Excel or CSV file?', 'err');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  $('changeBtn').addEventListener('click', () => fileInput.click());
+  $('settingsBtn').addEventListener('click', () => $('uploadCard').classList.toggle('open'));
+
+  function setInfo(msg, cls) { fileInfo.textContent = msg; fileInfo.className = 'fileinfo ' + (cls || ''); }
+
+  function getRows() {
+    const ws = workbook.Sheets[sheetSel.value];
+    return XLSX.utils.sheet_to_json(ws, { header: 1, blankrows: false, defval: '' });
+  }
+
+  function onSheetChange(autoPick) {
+    const rows = getRows();
+    colSel.innerHTML = '';
+    if (!rows.length) { setNames([]); return; }
+    const width = Math.max(...rows.map(r => r.length));
+    const header = rows[0] || [];
+    let guess = -1;
+    for (let c = 0; c < width; c++) {
+      const h = String(header[c] ?? '').trim();
+      colSel.add(new Option(h ? h : 'Column ' + colLetter(c), c));
+      if (guess < 0 && /name/i.test(h)) guess = c;
+    }
+    if (guess < 0) {
+      // No "name" heading: pick the text column with the most different values
+      let best = 0, bestScore = -1;
+      for (let c = 0; c < width; c++) {
+        const vals = rows.slice(1).map(r => String(r[c] ?? '').trim()).filter(v => v && isNaN(v));
+        const score = new Set(vals.map(v => v.toLowerCase())).size;
+        if (score > bestScore) { bestScore = score; best = c; }
+      }
+      guess = best;
+    }
+    if (autoPick) {
+      colSel.value = String(guess);
+      const h0 = String(header[+colSel.value] ?? '').trim();
+      $('hasHeader').checked = /name|participant|employee|student|member|person|list|staff|customer|entr/i.test(h0);
+    }
+    $('hdrRow').style.display = 'flex';
+    onColChange();
+  }
+
+  function colLetter(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+
+  function onColChange() {
+    const rows = getRows();
+    const c = +colSel.value;
+    const startRow = $('hasHeader').checked ? 1 : 0;
+    const list = [];
+    for (let r = startRow; r < rows.length; r++) {
+      const v = String(rows[r][c] ?? '').trim();
+      if (v) list.push(v);
+    }
+    setNames(list);
+  }
+
+  sheetSel.addEventListener('change', () => onSheetChange(true));
+  colSel.addEventListener('change', onColChange);
+  $('hasHeader').addEventListener('change', onColChange);
+
+  let rawNames = [];
+  function setNames(list) {
+    rawNames = list;
+    applyDupes();
+  }
+  function applyDupes() {
+    const list = rawNames;
+    const seen = new Map(); let dupes = 0;
+    list.forEach(n => { const k = n.toLowerCase().replace(/\s+/g, ' '); if (seen.has(k)) dupes++; else seen.set(k, n); });
+    $('dupeRow').style.display = dupes ? 'flex' : 'none';
+    $('dupeInfo').textContent = dupes ? dupes + ' name' + (dupes === 1 ? ' appears' : 's appear') + ' more than once in the sheet.' : '';
+    allNames = (dupes && $('mergeDupes').checked) ? [...seen.values()] : list.slice();
+    wonSet = new Set();
+    $('history').innerHTML = '';
+    $('historyCard').style.display = 'none';
+    // Restore earlier winners (kept even if the page is refreshed or the file is uploaded again)
+    savedWinners().forEach((w, i) => {
+      const idx = allNames.findIndex((n, j) => n === w.name && !wonSet.has(j));
+      if (idx >= 0) wonSet.add(idx);
+      addHistory(w.name, i + 1, w.time, true);
+    });
+    renderNames();
+  }
+
+  function eligibleIndexes() {
+    const remove = $('removeWinners').checked;
+    const idx = [];
+    for (let i = 0; i < allNames.length; i++) if (!remove || !wonSet.has(i)) idx.push(i);
+    return idx;
+  }
+
+  const MAX_CHIPS = 200;
+  function renderNames() {
+    namesEl.innerHTML = '';
+    const q = ($('nameSearch').value || '').trim().toLowerCase();
+    $('searchRow').style.display = allNames.length > MAX_CHIPS ? 'flex' : 'none';
+    if (!allNames.length) {
+      namesEl.innerHTML = '<span class="empty">No names yet. Upload a sheet to begin.</span>';
+    } else {
+      // Show at most MAX_CHIPS names so huge sheets stay fast; search finds anyone else.
+      const frag = document.createDocumentFragment();
+      const remove = $('removeWinners').checked;
+      const animate = allNames.length <= MAX_CHIPS;
+      let shown = 0, matches = 0;
+      for (let i = 0; i < allNames.length; i++) {
+        const n = allNames[i];
+        if (q && !n.toLowerCase().includes(q)) continue;
+        matches++;
+        if (shown >= MAX_CHIPS) continue;
+        const s = document.createElement('span');
+        s.className = 'chip' + (remove && wonSet.has(i) ? ' won' : '');
+        if (animate) s.style.animationDelay = Math.min(i * 8, 600) + 'ms'; else s.style.animation = 'none';
+        s.textContent = n;
+        frag.appendChild(s); shown++;
+      }
+      namesEl.appendChild(frag);
+      if (matches > shown) {
+        const more = document.createElement('span');
+        more.className = 'empty';
+        more.textContent = '… and ' + (matches - shown).toLocaleString() + ' more' + (q ? ' matches' : '. Use search to find a name.');
+        namesEl.appendChild(more);
+      } else if (q && !matches) {
+        namesEl.innerHTML = '<span class="empty">No name matches that search.</span>';
+      }
+    }
+    const n = eligibleIndexes().length;
+    countEl.textContent = n.toLocaleString();
+    $('sumCount').textContent = allNames.length + ' names loaded' + (n !== allNames.length ? ' · ' + n + ' still in the draw' : '');
+    drawBtn.disabled = n === 0;
+    hint.textContent = !allNames.length ? 'Upload a list of names to enable the draw.'
+      : n === 0 ? 'Everyone has won! Press "Reset winners" to start over.'
+      : n === 1 ? 'Only one name left in the draw.'
+      : 'Each of the ' + n + ' names has an equal 1 in ' + n + ' chance.';
+  }
+
+  $('removeWinners').addEventListener('change', renderNames);
+  let searchTimer = null;
+  $('nameSearch').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(renderNames, 150); });
+  $('mergeDupes').addEventListener('change', applyDupes);
+  $('resetBtn').addEventListener('click', () => {
+    wonSet = new Set(); clearWinners();
+    $('history').innerHTML = ''; $('historyCard').style.display = 'none';
+    renderNames();
+  });
+
+  // ---------- Sound (WebAudio, no files needed) ----------
+  let actx = null;
+  function audio() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); return actx; }
+  // Shared hall reverb (generated, no files needed)
+  let reverb = null;
+  function getReverb() {
+    const a = audio();
+    if (reverb) return reverb;
+    const len = a.sampleRate * 2.8, buf = a.createBuffer(2, len, a.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    const conv = a.createConvolver(); conv.buffer = buf;
+    const wet = a.createGain(); wet.gain.value = 0.35;
+    conv.connect(wet).connect(a.destination);
+    reverb = conv; return reverb;
+  }
+
+  // Soft, muted wooden click for each name passing
+  function tick() {
+    if (!$('soundOn').checked) return;
+    const a = audio(), t = a.currentTime;
+    const o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter();
+    o.type = 'triangle'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.03);
+    f.type = 'lowpass'; f.frequency.value = 2200;
+    g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+    o.connect(f).connect(g).connect(a.destination); o.start(t); o.stop(t + 0.05);
+  }
+
+  // Warm brass-and-strings swell with a timpani hit and a soft shimmer: a ceremonial "winner" sound
+  function fanfare() {
+    if (!$('soundOn').checked) return;
+    const a = audio(), t0 = a.currentTime + 0.02, rev = getReverb();
+    const master = a.createGain(); master.gain.value = 0.9;
+    master.connect(a.destination); master.connect(rev);
+
+    // Timpani: low pitched thump
+    [0, 0.18].forEach((d, k) => {
+      const o = a.createOscillator(), g = a.createGain(), t = t0 + d;
+      o.type = 'sine'; o.frequency.setValueAtTime(k ? 98 : 73.4, t); o.frequency.exponentialRampToValueAtTime(k ? 90 : 65, t + 0.8);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(k ? 0.35 : 0.5, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+      o.connect(g).connect(master); o.start(t); o.stop(t + 1.5);
+    });
+
+    // Brass-like voice: detuned saws through a filter that opens (the "swell")
+    function brass(freq, start, dur, vol) {
+      const g = a.createGain(), f = a.createBiquadFilter();
+      f.type = 'lowpass'; f.Q.value = 0.7;
+      f.frequency.setValueAtTime(400, start); f.frequency.linearRampToValueAtTime(2600, start + 0.35); f.frequency.linearRampToValueAtTime(1500, start + dur);
+      g.gain.setValueAtTime(0.0001, start); g.gain.linearRampToValueAtTime(vol, start + 0.12);
+      g.gain.setValueAtTime(vol, start + dur - 0.25); g.gain.exponentialRampToValueAtTime(0.0001, start + dur + 0.6);
+      [-6, 0, 6].forEach(det => {
+        const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = det;
+        o.connect(f); o.start(start); o.stop(start + dur + 0.7);
+      });
+      f.connect(g).connect(master);
+    }
+    // Short pickup (G - C), then a sustained rich C major chord
+    const v = 0.045;
+    brass(196.0, t0, 0.22, v);  brass(293.66, t0, 0.22, v * .8);
+    brass(261.63, t0 + 0.24, 2.4, v); brass(329.63, t0 + 0.24, 2.4, v * .8);
+    brass(392.0, t0 + 0.24, 2.4, v * .8); brass(523.25, t0 + 0.24, 2.4, v * .7);
+    brass(130.81, t0 + 0.24, 2.4, v * .9);
+
+    // Soft bell shimmer on top
+    [1046.5, 1318.5, 1568, 2093].forEach((fq, i) => {
+      const o = a.createOscillator(), g = a.createGain(), t = t0 + 0.35 + i * 0.09;
+      o.type = 'sine'; o.frequency.value = fq;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.03, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+      o.connect(g).connect(master); o.start(t); o.stop(t + 2);
+    });
+  }
+
+  // ---------- The draw ----------
+  const ITEM_H = 100;
+  const COLORS = ['#e30613', '#018b33', '#0a9dde', '#eda20e', '#b0000c', '#006b26'];
+
+  function draw() {
+    if (drawing) return;
+    const pool = eligibleIndexes();
+    if (!pool.length) return;
+    drawing = true;
+
+    // 1) Shuffle the eligible entries with a crypto-random Fisher–Yates shuffle,
+    //    then pick one crypto-random position. The winner is fixed BEFORE any animation.
+    const shuffled = cryptoShuffle(pool);
+    const winnerIdx = shuffled[secureRandomInt(shuffled.length)];
+    const winner = allNames[winnerIdx];
+
+    // 2) Timing grows gently with the size of the list: ~7s for a short list, ~10s for 100 names,
+    //    and never more than ~12s however big the sheet is, so the suspense builds without dragging.
+    const n = allNames.length;
+    const extra = n > 10 ? Math.min(4500, 1200 * Math.log2(n / 10)) : 0;
+    const DECEL = 4800 + secureRandomInt(1000);                 // slow-down phase, ms
+    const CRUISE = 800 + extra + secureRandomInt(1000);         // full-speed phase, ms
+    const SPEED = 22;                                           // names per second at full speed
+    const decelItems = SPEED * (DECEL / 1000) / 3;              // distance covered by an ease-out-cubic stop
+    const cruiseItems = SPEED * (CRUISE / 1000);
+    const landAt = Math.round(cruiseItems + decelItems) + 1;
+    const TOTAL = landAt + 3;
+    const items = [];
+    let prev = -1;
+    for (let i = 0; i < TOTAL; i++) {
+      if (i === landAt) { items.push(winner); prev = winnerIdx; continue; }
+      let pick;
+      let guard = 0;
+      do {
+        pick = pool[secureRandomInt(pool.length)];
+        guard++;
+      } while (pool.length > 2 && guard < 50 &&
+               (pick === prev || (Math.abs(i - landAt) <= 3 && pick === winnerIdx)));
+      items.push(allNames[pick]); prev = pick;
+    }
+
+    // Only a handful of rows exist on screen; their text is swapped as the reel moves.
+    // This keeps the spin smooth no matter how many names are in the sheet.
+    const VIS = 6;
+    strip.innerHTML = '';
+    const rowsEl = [];
+    for (let j = 0; j < VIS; j++) { const d = document.createElement('div'); strip.appendChild(d); rowsEl.push(d); }
+    let shownBase = null;
+    function paint(base) {
+      if (base === shownBase) return;
+      shownBase = base;
+      for (let j = 0; j < VIS; j++) {
+        const k = base + j;
+        rowsEl[j].textContent = k >= 0 && k < items.length ? items[k] : '';
+        rowsEl[j].style.color = COLORS[((k % COLORS.length) + COLORS.length) % COLORS.length];
+      }
+    }
+
+    overlay.classList.remove('revealed');
+    overlay.classList.add('show');
+    reel.classList.add('blur');
+
+    const reelH = reel.clientHeight;
+    const centerOff = reelH / 2 - ITEM_H / 2;
+    const duration = CRUISE + DECEL;
+    const t0 = performance.now();
+    let lastIdx = -1;
+    const cruiseFrac = cruiseItems / (cruiseItems + decelItems);
+    // Position (0..1 of the distance) at time t (0..1): constant speed, then ease-out cubic to a stop.
+    const ease = t => {
+      const tc = CRUISE / duration;
+      if (t <= tc) return cruiseFrac * (t / tc);
+      const u = (t - tc) / (1 - tc);
+      return cruiseFrac + (1 - cruiseFrac) * (1 - Math.pow(1 - u, 3));
+    };
+
+    function frame(now) {
+      const t = Math.min(1, (now - t0) / duration);
+      const pos = landAt * ease(t);                 // which item (fractional) is centred
+      const base = Math.floor(pos) - 2;
+      paint(base);
+      strip.style.transform = 'translateY(' + ((base - pos) * ITEM_H + centerOff) + 'px)';
+      const centerIdx = Math.round(pos);
+      if (centerIdx !== lastIdx) { lastIdx = centerIdx; tick(); }
+      if (now - t0 > CRUISE + DECEL * 0.45) reel.classList.remove('blur');
+      if (t < 1) requestAnimationFrame(frame);
+      else setTimeout(() => reveal(winnerIdx, winner), 650);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function reveal(idx, name) {
+    $('winnerName').textContent = name;
+    wonSet.add(idx);
+    const drawNo = $('history').children.length + 1;
+    const remove = $('removeWinners').checked;
+    const poolSize = remove ? eligibleIndexes().length + 1 : allNames.length;
+    $('winnerExtra').textContent = 'Winner #' + drawNo + ' · chosen from ' + poolSize + ' participant' + (poolSize === 1 ? '' : 's');
+    overlay.classList.add('revealed');
+    fanfare();
+    confettiBurst();
+    addHistory(name, drawNo);
+    renderNames();
+    drawing = false;
+    $('againBtn').style.display = eligibleIndexes().length ? '' : 'none';
+  }
+
+  const STORE = 'luckyDrawWinners';
+  function savedWinners() { try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch (e) { return []; } }
+  function saveWinner(name, time) { const w = savedWinners(); w.push({ name, time }); try { localStorage.setItem(STORE, JSON.stringify(w)); } catch (e) {} }
+  function clearWinners() { try { localStorage.removeItem(STORE); } catch (e) {} }
+
+  function addHistory(name, no, time, restoring) {
+    time = time || new Date().toLocaleTimeString();
+    if (!restoring) saveWinner(name, time);
+    const li = document.createElement('li');
+    const medal = no === 1 ? '🥇' : no === 2 ? '🥈' : no === 3 ? '🥉' : '🎖️';
+    li.innerHTML = '<span class="medal"></span><span class="nm"></span><span class="tm"></span>';
+    li.querySelector('.medal').textContent = medal;
+    li.querySelector('.nm').textContent = '#' + no + '  ' + name;
+    li.querySelector('.tm').textContent = time;
+    $('history').appendChild(li);
+    $('historyCard').style.display = '';
+  }
+
+  drawBtn.addEventListener('click', draw);
+  $('againBtn').addEventListener('click', () => { stopConfetti(); draw(); });
+  $('closeBtn').addEventListener('click', () => { overlay.classList.remove('show', 'revealed'); stopConfetti(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && overlay.classList.contains('revealed')) $('closeBtn').click();
+  });
+
+  // ---------- Confetti ----------
+  const cv = $('confetti'), cx = cv.getContext('2d');
+  let parts = [], confRAF = null, confEnd = 0;
+  function resize() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; cx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); }
+  addEventListener('resize', resize); resize();
+
+  function spawn(x, y, count, spread) {
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI / 2 + (Math.random() - .5) * spread;
+      const sp = 8 + Math.random() * 12;
+      parts.push({
+        x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+        w: 6 + Math.random() * 8, h: 8 + Math.random() * 10,
+        r: Math.random() * Math.PI, vr: (Math.random() - .5) * .3,
+        c: COLORS[Math.floor(Math.random() * COLORS.length)], life: 0,
+        shape: Math.random() < .3 ? 'circle' : 'rect'
+      });
+    }
+  }
+  function confettiBurst() {
+    const W = innerWidth, H = innerHeight;
+    spawn(W * .5, H * .55, 180, Math.PI * 1.2);
+    spawn(0, H, 120, Math.PI * .5);
+    spawn(W, H, 120, Math.PI * .5);
+    parts.forEach(p => { if (p.x === 0) { p.vx = Math.abs(p.vx) + 4; } if (p.x === W) { p.vx = -Math.abs(p.vx) - 4; } });
+    confEnd = performance.now() + 3500;
+    if (!confRAF) confRAF = requestAnimationFrame(confLoop);
+  }
+  function confLoop(now) {
+    // gentle rain from the top for a few seconds
+    if (now < confEnd) {
+      for (let i = 0; i < 4; i++) parts.push({ x: Math.random() * innerWidth, y: -20, vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, r: 0, vr: (Math.random() - .5) * .3, c: COLORS[Math.floor(Math.random() * COLORS.length)], life: 0, shape: 'rect' });
+    }
+    cx.clearRect(0, 0, innerWidth, innerHeight);
+    parts.forEach(p => {
+      p.vy += 0.25; p.vx *= 0.99; p.vy *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.life++;
+      cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c;
+      if (p.shape === 'circle') { cx.beginPath(); cx.arc(0, 0, p.w / 2, 0, Math.PI * 2); cx.fill(); }
+      else cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.life * .1)));
+      cx.restore();
+    });
+    parts = parts.filter(p => p.y < innerHeight + 40);
+    if (parts.length || now < confEnd) confRAF = requestAnimationFrame(confLoop);
+    else { confRAF = null; cx.clearRect(0, 0, innerWidth, innerHeight); }
+  }
+  function stopConfetti() { parts = []; confEnd = 0; }
+})();
+</script>
+</body>
+</html>
